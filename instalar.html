@@ -237,7 +237,7 @@ details p{
 
     <a
       class="choice android"
-      href="https://agenda-personal-distribuicao.silvanaoliveira1411.chatgpt.site/app/"
+      id="android" href="https://agenda-personal-bdb58.web.app/?instalar=1"
     >
       <span class="symbol">
         <svg viewBox="0 0 32 36" aria-hidden="true">
@@ -253,7 +253,7 @@ details p{
 
     <a
       class="choice"
-      href="https://agenda-personal-distribuicao.silvanaoliveira1411.chatgpt.site/app/"
+      href="https://agenda-personal-bdb58.web.app/?instalar=1"
     >
       <span class="symbol">
         <svg viewBox="0 0 24 28" aria-hidden="true">
@@ -282,6 +282,11 @@ details p{
     </p>
   </details>
 </main>
+<script>
+// Android: abre o site do aluno no Chrome (também quando o link vem do WhatsApp), onde aparece "Instalar app?".
+(function(){var a=document.getElementById('android');if(!a||!/Android/i.test(navigator.userAgent||''))return;
+a.addEventListener('click',function(e){e.preventDefault();location.href='intent://agenda-personal-bdb58.web.app/?instalar=1#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent('https://agenda-personal-bdb58.web.app/?instalar=1')+';end'})})();
+</script>
 </body>
 </html>
 
