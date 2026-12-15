@@ -26,6 +26,10 @@ p{margin:0 0 10px}.muted{color:var(--muted);font-size:14px}
 select{width:100%;min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:15px system-ui,sans-serif;padding:6px}
 table{width:100%;border-collapse:collapse;font-size:13px}
 td,th{border-bottom:1px solid var(--line);padding:7px 4px;text-align:left}
+.novo{border:2px solid var(--acc)}
+.tag{display:inline-block;font:700 11px system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--acc-ink);background:var(--acc);border-radius:6px;padding:2px 7px;margin-bottom:6px}
+.ok{font-size:14px;margin:6px 0 0}
+.res.tres{grid-template-columns:1fr 1fr 1fr}
 .lim{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px system-ui,sans-serif;padding:0 14px;margin-top:10px}
 </style>
 </head>
@@ -40,6 +44,10 @@ td,th{border-bottom:1px solid var(--line);padding:7px 4px;text-align:left}
 <p class="info" id="amb" style="margin-top:10px"></p>
 </div>
 
+<h2 style="margin:22px 0 0">Testes novos (15/12)</h2>
+<div id="novos"></div>
+<h2 style="margin:26px 0 0">Testes anteriores</h2>
+<p class="muted" style="margin:2px 0 0">Já testados. Ficam aqui só para comparação.</p>
 <div id="testes"></div>
 
 <div class="card">
@@ -53,6 +61,8 @@ td,th{border-bottom:1px solid var(--line);padding:7px 4px;text-align:left}
 const $=id=>document.getElementById(id);
 const KEY='teste-musica-alarme-v3',SEGS=30;
 const TIPOS=[
+ ['hibrido2','Teste 1 · HÍBRIDO 2: mistura com a tela ligada; ao bloquear, para o som e manda tocar de novo no modo que toca bloqueado',1,'Deu certo se o alarme tocar com a tela bloqueada. A música parar quando você bloquear é esperado.'],
+ ['play-and-record','Teste 2 · Tipo "gravar e tocar" (play-and-record), sem usar o microfone',1,'Deu certo se a música continuar e o alarme tocar com a tela bloqueada. Se o iPhone pedir o microfone, toque em Não permitir e anote.'],
  ['auto','Como o app faz hoje (controle)'],
  ['transient','Tipo "transient": som curto, abaixa a música'],
  ['ambient','Tipo "ambient": mistura com a música'],
@@ -70,47 +80,63 @@ function wav(s){const rate=8000,a=bipes(rate),sil=Math.round(s*rate),n=sil+a.len
  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
  for(let i=0;i<a.length;i++)v.setInt16(44+(sil+i)*2,Math.round(a[i]*32767),true);return new Blob([buf],{type:'audio/wav'})}
 
-let audio=null,url=null,tick=null,trava=null,modo='',diag=[];
+let audio=null,url=null,tick=null,trava=null,modo='',diag=[],inicio=0,audio2=null,url2=null,trocou=false,aoTerminar=null;
+window.addEventListener('pagehide',()=>{if(audio)nota('pagehide')});
+window.addEventListener('blur',()=>{if(audio)nota('blur (perdeu o foco)')});
 function nota(t){diag.push(new Date().toLocaleTimeString('pt-BR')+' '+t)}
 document.addEventListener('visibilitychange',()=>{
  if(!audio)return;
  if(document.hidden){
   nota('tela bloqueada/oculta, áudio '+(audio.paused?'pausado':'tocando')+' em '+audio.currentTime.toFixed(1)+' s');
+  if(modo==='hibrido2'&&AS&&!trocou){
+   trocou=true;
+   const pos=audio.currentTime,resta=Math.max(0,SEGS-(Date.now()-inicio)/1000);
+   try{audio.pause();nota('pausou em '+pos.toFixed(1)+' s')}catch(e){nota('pausar falhou: '+e.name)}
+   try{AS.type='playback';nota('trocou para playback (agora: '+AS.type+')')}catch(e){nota('troca falhou: '+e.message)}
+   let p;try{p=audio.play()}catch(e){nota('play lançou: '+e.name)}
+   if(p&&p.then)p.then(()=>nota('voltou a tocar no mesmo áudio'),e=>{
+    nota('mesmo áudio recusado: '+e.name+'; tenta um áudio novo de '+resta.toFixed(1)+' s');
+    try{url2=URL.createObjectURL(wav(resta));audio2=new Audio(url2);audio2.setAttribute('playsinline','');
+     audio2.onended=()=>{nota('alarme do áudio novo chegou ao fim');if(aoTerminar)aoTerminar()};
+     audio2.play().then(()=>nota('áudio novo tocando'),e2=>nota('áudio novo recusado: '+e2.name))}catch(e3){nota('áudio novo falhou: '+e3.name)}
+   });
+  }
   if(modo==='hibrido'&&AS){try{AS.type='playback';nota('trocou para playback (agora: '+AS.type+')')}catch(e){nota('troca falhou: '+e.message)}
    if(audio.paused){audio.play().then(()=>nota('voltou a tocar'),e=>nota('não voltou a tocar: '+e.name))}}
  }else{
   nota('voltou para a página, áudio '+(audio.ended?'terminou':audio.paused?'pausado':'tocando')+' em '+audio.currentTime.toFixed(1)+' s');
  }
 });
-function parar(){clearInterval(tick);if(trava){trava.release().catch(()=>{});trava=null}if(audio){audio.pause();audio.removeAttribute('src');audio.load();audio=null}if(url){URL.revokeObjectURL(url);url=null}}
+function parar(){clearInterval(tick);trocou=false;if(audio2){audio2.pause();audio2.removeAttribute('src');audio2.load();audio2=null}if(url2){URL.revokeObjectURL(url2);url2=null}if(trava){trava.release().catch(()=>{});trava=null}if(audio){audio.pause();audio.removeAttribute('src');audio.load();audio=null}if(url){URL.revokeObjectURL(url);url=null}}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
-for(const [tipo,nome] of TIPOS){
- const c=document.createElement('div');c.className='card';
- c.innerHTML='<h2>'+esc(nome)+'</h2><button type="button" class="go">Iniciar descanso de 30 s</button><div class="st" aria-live="polite"></div>'
-  +'<div class="res"><label>A música continuou?<select data-k="musica"><option value="">—</option><option>Sim, normal</option><option>Abaixou e voltou</option><option>Pausou</option></select></label>'
-  +'<label>Alarme com tela bloqueada?<select data-k="alarme"><option value="">—</option><option>Tocou</option><option>Não tocou</option><option>Só ao desbloquear</option></select></label></div>'
+for(const [tipo,nome,novo,criterio] of TIPOS){
+ const c=document.createElement('div');c.className=novo?'card novo':'card';
+ c.innerHTML=(novo?'<span class="tag">Testar agora</span>':'')+'<h2>'+esc(nome)+'</h2>'+(criterio?'<p class="ok">'+esc(criterio)+'</p>':'')+'<button type="button" class="go">Iniciar descanso de 30 s</button><div class="st" aria-live="polite"></div>'
+  +'<div class="res'+(tipo==='play-and-record'?' tres':'')+'"><label>'+(tipo==='hibrido2'?'Música antes de bloquear?':'A música continuou?')+'<select data-k="musica"><option value="">—</option><option>Sim, normal</option><option>Abaixou e voltou</option><option>Pausou</option></select></label>'
+  +'<label>Alarme com tela bloqueada?<select data-k="alarme"><option value="">—</option><option>Tocou</option><option>Não tocou</option><option>Só ao desbloquear</option></select></label>'+(tipo==='play-and-record'?'<label>Pediu o microfone?<select data-k="mic"><option value="">—</option><option>Não pediu</option><option>Pediu</option></select></label>':'')+'</div>'
   +'<button type="button" class="lim">Anotar resultado</button>';
- $('testes').appendChild(c);
+ $(novo?'novos':'testes').appendChild(c);
  const st=c.querySelector('.st'),btn=c.querySelector('.go');
  if(tipo!=='auto'&&!AS){btn.disabled=true;st.textContent='Indisponível: este navegador não tem audioSession.'}
  btn.addEventListener('click',async()=>{
   parar();
   try{
    modo=tipo;diag=[];
-   if(AS){AS.type=(tipo==='hibrido'||tipo==='acesa')?'ambient':tipo}
+   if(AS){try{AS.type=(tipo==='hibrido'||tipo==='hibrido2'||tipo==='acesa')?'ambient':tipo}catch(e){nota('tipo '+tipo+' recusado: '+e.message)}}
    if(tipo==='acesa'){if('wakeLock' in navigator){try{trava=await navigator.wakeLock.request('screen');nota('tela acesa ativada')}catch(e){nota('tela acesa recusada: '+e.name)}}else nota('tela acesa indisponível')}
    const efetivo=AS?AS.type:'(sem audioSession)';
    url=URL.createObjectURL(wav(SEGS));audio=new Audio(url);audio.setAttribute('playsinline','');
-   const ini=Date.now();await audio.play();
+   const ini=Date.now();inicio=ini;await audio.play();
    st.textContent='Tocando (tipo efetivo: '+efetivo+'). Bloqueie a tela agora.';
    tick=setInterval(()=>{const f=Math.max(0,Math.ceil((ini+SEGS*1000-Date.now())/1000));st.textContent=f>0?'Faltam '+f+' s (tipo '+efetivo+')':'Tempo acabou.'},500);
-   audio.onended=()=>{clearInterval(tick);nota('alarme chegou ao fim do áudio');st.textContent='Alarme terminou (tipo '+efetivo+'). Anote o resultado. Registro: '+diag.join(' | ');parar()};
+   aoTerminar=()=>{clearInterval(tick);nota('alarme chegou ao fim do áudio');st.textContent='Alarme terminou (tipo '+efetivo+'). Anote o resultado. Registro: '+diag.join(' | ');parar()};
+   audio.onended=aoTerminar;
    audio.onpause=()=>{if(!audio.ended)nota('áudio pausado em '+audio.currentTime.toFixed(1)+' s')};
   }catch(e){st.textContent='O iPhone não deixou tocar: '+(e&&e.message||e)}
  });
  c.querySelector('.lim').addEventListener('click',()=>{
-  const r={hora:new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),tipo,musica:c.querySelector('[data-k=musica]').value||'—',alarme:c.querySelector('[data-k=alarme]').value||'—',diag:diag.join(' | ')};
+  const r={hora:new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),tipo,musica:c.querySelector('[data-k=musica]').value||'—',alarme:c.querySelector('[data-k=alarme]').value||'—',diag:(c.querySelector('[data-k=mic]')?'microfone: '+(c.querySelector('[data-k=mic]').value||'—')+' | ':'')+diag.join(' | ')};
   const l=ler();l.push(r);localStorage.setItem(KEY,JSON.stringify(l));mostrar();
  });
 }
