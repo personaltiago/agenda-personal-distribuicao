@@ -44,32 +44,45 @@ td,th{border-bottom:1px solid var(--line);padding:7px 4px;text-align:left}
 
 <div class="card">
 <h2>Registro</h2>
-<table><thead><tr><th>Hora</th><th>Tipo</th><th>Música continuou</th><th>Alarme bloqueado</th></tr></thead><tbody id="log"></tbody></table>
+<table><thead><tr><th>Hora</th><th>Tipo</th><th>Música continuou</th><th>Alarme bloqueado</th><th>Diagnóstico</th></tr></thead><tbody id="log"></tbody></table>
 <button type="button" class="lim" id="limpar">Limpar registro</button>
 </div>
 </main>
 <script>
 {
 const $=id=>document.getElementById(id);
-const KEY='teste-musica-alarme-v2',SEGS=30;
+const KEY='teste-musica-alarme-v3',SEGS=30;
 const TIPOS=[
  ['auto','Como o app faz hoje (controle)'],
  ['transient','Tipo "transient": som curto, abaixa a música'],
  ['ambient','Tipo "ambient": mistura com a música'],
  ['playback','Tipo "playback": reprodução'],
- ['transient-solo','Tipo "transient-solo": som curto, pausa a música só no aviso']
+ ['transient-solo','Tipo "transient-solo": som curto, pausa a música só no aviso'],
+ ['hibrido','HÍBRIDO: mistura com a tela ligada; ao bloquear, troca para o modo que toca bloqueado'],
+ ['acesa','TELA ACESA + mistura: a tela não apaga sozinha durante o descanso']
 ];
 const AS=navigator.audioSession;
 let frame='?';try{frame=window.top===window?'página principal':'dentro de moldura (iframe)'}catch(_){frame='dentro de moldura (iframe)'}
-$('amb').textContent='audioSession: '+(AS?'disponível (tipo atual: '+AS.type+')':'NÃO disponível neste navegador')+' · '+frame+' · '+(navigator.standalone?'tela de início':'navegador');
+$('amb').textContent='audioSession: '+(AS?'disponível (tipo atual: '+AS.type+')':'NÃO disponível neste navegador')+' · '+frame+' · '+(navigator.standalone?'tela de início':'navegador')+' · tela acesa: '+('wakeLock' in navigator?'disponível':'NÃO disponível');
 
 function bipes(rate){const out=new Float32Array(Math.round(rate*2.4));for(let k=0;k<4;k++){const st=Math.round(k*.6*rate),len=Math.round(.35*rate);for(let i=0;i<len&&st+i<out.length;i++){const env=Math.min(1,i/200,(len-i)/200);out[st+i]=.9*env*Math.sin(2*Math.PI*(k%2?1320:880)*i/rate)}}return out}
 function wav(s){const rate=8000,a=bipes(rate),sil=Math.round(s*rate),n=sil+a.length,buf=new ArrayBuffer(44+n*2),v=new DataView(buf),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
  for(let i=0;i<a.length;i++)v.setInt16(44+(sil+i)*2,Math.round(a[i]*32767),true);return new Blob([buf],{type:'audio/wav'})}
 
-let audio=null,url=null,tick=null;
-function parar(){clearInterval(tick);if(audio){audio.pause();audio.removeAttribute('src');audio.load();audio=null}if(url){URL.revokeObjectURL(url);url=null}}
+let audio=null,url=null,tick=null,trava=null,modo='',diag=[];
+function nota(t){diag.push(new Date().toLocaleTimeString('pt-BR')+' '+t)}
+document.addEventListener('visibilitychange',()=>{
+ if(!audio)return;
+ if(document.hidden){
+  nota('tela bloqueada/oculta, áudio '+(audio.paused?'pausado':'tocando')+' em '+audio.currentTime.toFixed(1)+' s');
+  if(modo==='hibrido'&&AS){try{AS.type='playback';nota('trocou para playback (agora: '+AS.type+')')}catch(e){nota('troca falhou: '+e.message)}
+   if(audio.paused){audio.play().then(()=>nota('voltou a tocar'),e=>nota('não voltou a tocar: '+e.name))}}
+ }else{
+  nota('voltou para a página, áudio '+(audio.ended?'terminou':audio.paused?'pausado':'tocando')+' em '+audio.currentTime.toFixed(1)+' s');
+ }
+});
+function parar(){clearInterval(tick);if(trava){trava.release().catch(()=>{});trava=null}if(audio){audio.pause();audio.removeAttribute('src');audio.load();audio=null}if(url){URL.revokeObjectURL(url);url=null}}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 for(const [tipo,nome] of TIPOS){
@@ -84,22 +97,25 @@ for(const [tipo,nome] of TIPOS){
  btn.addEventListener('click',async()=>{
   parar();
   try{
-   if(AS){AS.type=tipo}
+   modo=tipo;diag=[];
+   if(AS){AS.type=(tipo==='hibrido'||tipo==='acesa')?'ambient':tipo}
+   if(tipo==='acesa'){if('wakeLock' in navigator){try{trava=await navigator.wakeLock.request('screen');nota('tela acesa ativada')}catch(e){nota('tela acesa recusada: '+e.name)}}else nota('tela acesa indisponível')}
    const efetivo=AS?AS.type:'(sem audioSession)';
    url=URL.createObjectURL(wav(SEGS));audio=new Audio(url);audio.setAttribute('playsinline','');
    const ini=Date.now();await audio.play();
    st.textContent='Tocando (tipo efetivo: '+efetivo+'). Bloqueie a tela agora.';
    tick=setInterval(()=>{const f=Math.max(0,Math.ceil((ini+SEGS*1000-Date.now())/1000));st.textContent=f>0?'Faltam '+f+' s (tipo '+efetivo+')':'Tempo acabou.'},500);
-   audio.onended=()=>{clearInterval(tick);st.textContent='Alarme terminou (tipo '+efetivo+'). Anote o resultado.';parar()};
+   audio.onended=()=>{clearInterval(tick);nota('alarme chegou ao fim do áudio');st.textContent='Alarme terminou (tipo '+efetivo+'). Anote o resultado. Registro: '+diag.join(' | ');parar()};
+   audio.onpause=()=>{if(!audio.ended)nota('áudio pausado em '+audio.currentTime.toFixed(1)+' s')};
   }catch(e){st.textContent='O iPhone não deixou tocar: '+(e&&e.message||e)}
  });
  c.querySelector('.lim').addEventListener('click',()=>{
-  const r={hora:new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),tipo,musica:c.querySelector('[data-k=musica]').value||'—',alarme:c.querySelector('[data-k=alarme]').value||'—'};
+  const r={hora:new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),tipo,musica:c.querySelector('[data-k=musica]').value||'—',alarme:c.querySelector('[data-k=alarme]').value||'—',diag:diag.join(' | ')};
   const l=ler();l.push(r);localStorage.setItem(KEY,JSON.stringify(l));mostrar();
  });
 }
 function ler(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(_){return[]}}
-function mostrar(){$('log').innerHTML=ler().map(r=>'<tr><td>'+esc(r.hora)+'</td><td>'+esc(r.tipo)+'</td><td>'+esc(r.musica)+'</td><td>'+esc(r.alarme)+'</td></tr>').join('')}
+function mostrar(){$('log').innerHTML=ler().map(r=>'<tr><td>'+esc(r.hora)+'</td><td>'+esc(r.tipo)+'</td><td>'+esc(r.musica)+'</td><td>'+esc(r.alarme)+'</td><td>'+esc(r.diag)+'</td></tr>').join('')}
 $('limpar').addEventListener('click',()=>{if(confirm('Apagar o registro?')){localStorage.removeItem(KEY);mostrar()}});
 mostrar();
 }
