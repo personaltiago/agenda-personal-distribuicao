@@ -28,56 +28,44 @@
 <link rel="icon" type="image/png" href="icon-64.png">
 <link rel="preload" as="image" href="instalador/tela.jpg">
 
-<!--
-  Instalador independente (pedido do Tiago, 02/12/2026 11:29–12:52). A página é a própria imagem que ele enviou
-  (instalador/tela.jpg, 1024×1536); os botões desenhados nela são áreas de toque:
-  - "Instalar no Android" e o "Instalar" do celular desenhado (no Android): abrem o site do aluno no Chrome, também quando o
-    link é aberto dentro do WhatsApp; lá aparece "Instalar app?".
-  - "Instalar no iPhone" (e o "Instalar" do celular desenhado no iPhone): abrem o site do aluno, que mostra os passos do Safari.
-  Fica fora do endereço do app, então aparece sempre, mesmo em celular que já tem o app. APK só para o professor (01/12).
--->
 <style>
-*{box-sizing:border-box}
-html,body{margin:0;min-height:100%;background:#050505}
-body{
-  min-height:100vh;min-height:100svh;display:flex;align-items:center;justify-content:center;
-  background:radial-gradient(90% 50% at 50% 0%,rgba(168,240,60,.10),transparent 70%),#050505;
-  font-family:Roboto,Arial,Helvetica,sans-serif;color:#fff;
-}
-main{position:relative;width:min(100vw,560px,calc(100svh * 1024 / 1536 * 1.18));aspect-ratio:1024/1536}
-main img{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none;-webkit-user-drag:none;-webkit-mask-image:linear-gradient(180deg,transparent,#000 3%,#000 95%,transparent);mask-image:linear-gradient(180deg,transparent,#000 3%,#000 95%,transparent)}
-body::before{content:"";position:fixed;inset:-40px;z-index:-1;background:url("instalador/tela.jpg") center/cover no-repeat;filter:blur(26px) brightness(.3);pointer-events:none}
-.toque{position:absolute;display:block;border-radius:4.5%/9%;-webkit-tap-highlight-color:transparent;color:transparent;font-size:1px;overflow:hidden}
-.toque:active{background:rgba(168,240,60,.14)}
-.toque:focus-visible{outline:3px solid #fff;outline-offset:2px}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-</style>
-</head>
-
-<body>
-<main>
-  <img src="instalador/tela.jpg" alt="" width="1024" height="1536" draggable="false">
-  <h1 class="sr">Instale o Agenda Personal</h1>
-  <a class="toque" data-so="android" href="https://agenda-personal-bdb58.web.app/?instalar=1"
-     style="left:47.6%;top:37.8%;width:49.8%;height:9.4%">Instalar no Android</a>
-  <a class="toque" data-so="iphone" href="https://agenda-personal-bdb58.web.app/?instalar=1"
-     style="left:47.8%;top:48.7%;width:49.6%;height:9.4%">Instalar no iPhone</a>
-  <a class="toque" data-so="auto" href="https://agenda-personal-bdb58.web.app/?instalar=1"
-     style="left:16.4%;top:66.2%;width:30%;height:6%;border-radius:40px">Instalar</a>
-</main>
+*{box-sizing:border-box}body{margin:0;background:#070808;color:white;font:16px/1.42 Arial,sans-serif}main{margin:auto;max-width:460px;padding:0 21px 28px}header{background:url("instalador/tela.jpg") center top/100% auto no-repeat;aspect-ratio:2.05;margin:0 -21px;mask-image:linear-gradient(#000 78%,transparent)}button{color:inherit;font:inherit;font-weight:bold;cursor:pointer;border:none;border-radius:14px;min-height:48px;background:transparent}nav{display:flex;padding:4px;background:#191b1b;border-radius:17px;border:1px solid #343735}nav button{flex:1;color:#bbbfb9;min-height:43px}button[aria-pressed=true]{background:#343931;color:#c0fa53}h2{font-size:21px;letter-spacing:-.55px;margin:23px 0 12px}p{margin:0;color:#c5c8c5}b{color:white}#go{background:linear-gradient(110deg,#d4ff65,#a5e532);color:#101506;width:100%;font-size:18px;min-height:58px;margin:18px 0 9px}#go:after{content:' →';margin-left:10px}small{display:block;text-align:center;font-size:14px;color:#c3c6c1}section{display:flex;align-items:center;gap:14px;margin:22px 0 12px;border-top:1px solid #303330;padding-top:20px}img{border-radius:14px;width:61px}section p{font-size:15px}section b{display:block;font-size:16px;margin-bottom:3px}summary{cursor:pointer;color:#c0f55f;padding:12px 0;font-weight:bold}button:focus-visible,summary:focus-visible{outline:3px solid white}
+#go{display:flex;align-items:center;justify-content:center;font-weight:bold;border-radius:14px;text-decoration:none;padding:10px;text-align:center}
+#go:active{filter:brightness(.85)}#go:focus-visible{outline:3px solid white}#go:after{margin-left:10px}
+#fallback{display:block;color:#c0f55f;padding:12px;text-align:center}#fallback[hidden]{display:none}
+</style></head><body><main>
+<header role="img" aria-label="Agenda Personal. Instale o Agenda Personal. O app do seu treino, na palma da sua mão!"></header>
+<nav aria-label="Seu celular"><button id="android">Android</button><button id="iphone">iPhone</button></nav>
+<h2 id="heading"></h2><p id="help"></p>
+<a id="go" href="https://agenda-personal-bdb58.web.app/?instalar=1">Abrir site do aluno</a><small id="hint"></small>
+<section><img src="https://personaltiago.github.io/Personal-Tiago/icon-180.png" alt="Ícone AP"><p><b>Como saber se deu certo?</b><span id="done"></span></p></section>
+<details><summary id="question"></summary><div id="answer"></div></details>
+<a hidden id="fallback" href="https://agenda-personal-bdb58.web.app/?instalar=1">O Chrome não abriu? Acessar pelo navegador</a></main>
 <script>
-(function(){
-  var ua=navigator.userAgent||'',android=/Android/i.test(ua);
-  var alvo='https://agenda-personal-bdb58.web.app/?instalar=1';
-  // No Android, abre no Chrome (sai da janela do WhatsApp, onde o Android não instala); sem Chrome, o navegador padrão.
-  var chrome='intent://agenda-personal-bdb58.web.app/?instalar=1#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(alvo)+';end';
-  [].forEach.call(document.querySelectorAll('.toque'),function(a){
-    var so=a.getAttribute('data-so');
-    if(so==='android'||(so==='auto'&&android)){
-      a.addEventListener('click',function(e){if(!android)return;e.preventDefault();location.href=chrome});
-    }
-  });
-})();
-</script>
-</body>
-</html>
+const $=id=>document.getElementById(id);
+function show(ios){
+$('android').setAttribute('aria-pressed',!ios);$('iphone').setAttribute('aria-pressed',ios);
+$('heading').textContent=ios?'Salve o app na Tela de Início':'Instale o app no seu Android';
+$('help').innerHTML=ios?'No Safari, toque em <b>Compartilhar</b> e escolha <b>Adicionar à Tela de Início</b>. Depois, confirme em <b>Adicionar</b>.':'Na próxima tela, toque em <b>Instalar</b>. Quando o celular pedir confirmação, toque em <b>Instalar</b> de novo.';
+$('go').textContent=ios?'Abrir site do aluno':'Continuar no Chrome';
+$('hint').textContent=ios?'Se abrir no WhatsApp, escolha Abrir no Safari.':'A instalação só começa após a confirmação.';
+$('done').textContent=ios?'Procure este ícone na Tela de Início e toque nele para abrir seu treino.':'Procure Agenda Personal na lista de apps ou na tela inicial e toque neste ícone.';
+$('question').textContent=ios?'Não encontrou a opção de adicionar?':'Não apareceu a opção Instalar?';
+$('answer').innerHTML=ios?'<p>Abra o site no Safari. No menu de compartilhamento, role até <b>Editar Ações</b> e procure <b>Adicionar à Tela de Início</b>.</p>':'<p>No site do aluno, abra o menu <b>⋮</b> do Chrome. Toque em <b>Adicionar à tela inicial</b> e escolha <b>Instalar</b>. Se o link abriu dentro do WhatsApp, abra no Chrome primeiro.</p>';
+document.querySelector('details').open=false;
+$('fallback').hidden=true;
+}
+const ua=navigator.userAgent;
+const apple=/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
+$('iphone').onclick=()=>show(true);
+$('android').onclick=()=>show(false);
+show(apple);
+$('go').onclick=function(e){
+  if($('android').getAttribute('aria-pressed')!=='true'||!/Android/i.test(ua))return;
+  // No Chrome, siga pelo link HTTPS para evitar reabrir o navegador.
+  if(/Chrome\//i.test(ua)&&!/; wv\)|WhatsApp|Instagram|FBAN|FBAV|SamsungBrowser|EdgA|OPR\//i.test(ua))return;
+  e.preventDefault();
+  $('fallback').hidden=false;
+  location.href='intent://agenda-personal-bdb58.web.app/?instalar=1#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(this.href)+';end';
+};
+</script></body></html>
