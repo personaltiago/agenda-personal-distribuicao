@@ -25,6 +25,12 @@
 <meta name="twitter:description" content="Escolha Android ou iPhone para continuar.">
 <meta name="twitter:image" content="https://personaltiago.github.io/Personal-Tiago/icon-180.png">
 
+<script>
+// iPhone: esta página não chega a aparecer, o link vai direto para o passo a passo do site do aluno (fim do arquivo).
+var apple=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+if(apple)document.documentElement.className='indo';
+</script>
+
 <link rel="icon" type="image/png" href="icon-64.png">
 <link rel="preload" as="image" href="instalador/tela.jpg">
 
@@ -33,6 +39,7 @@
 #go{display:flex;align-items:center;justify-content:center;font-weight:bold;border-radius:14px;text-decoration:none;padding:10px;text-align:center}
 #go:active{filter:brightness(.85)}#go:focus-visible{outline:3px solid white}#go:after{margin-left:10px}
 #fallback{display:block;color:#c0f55f;padding:12px;text-align:center}#fallback[hidden]{display:none}
+.indo{background:#070808}.indo body{display:none}
 </style></head><body><main>
 <header role="img" aria-label="Agenda Personal. Instale o Agenda Personal. O app do seu treino, na palma da sua mão!"></header>
 <nav aria-label="Seu celular"><button id="android">Android</button><button id="iphone">iPhone</button></nav>
@@ -45,21 +52,27 @@
 const $=id=>document.getElementById(id);
 function show(ios){
 $('android').setAttribute('aria-pressed',!ios);$('iphone').setAttribute('aria-pressed',ios);
-$('heading').textContent=ios?'Salve o app na Tela de Início':'Instale o app no seu Android';
-$('help').innerHTML=ios?'No Safari, toque em <b>Compartilhar</b> e escolha <b>Adicionar à Tela de Início</b>. Depois, confirme em <b>Adicionar</b>.':'Na próxima tela, toque em <b>Instalar</b>. Quando o celular pedir confirmação, toque em <b>Instalar</b> de novo.';
-$('go').textContent=ios?'Abrir site do aluno':'Continuar no Chrome';
-$('hint').textContent=ios?'Se abrir no WhatsApp, escolha Abrir no Safari.':'A instalação só começa após a confirmação.';
+$('heading').textContent=ios?'Instale o app no seu iPhone':'Instale o app no seu Android';
+$('help').innerHTML=ios?'Toque no botão verde. A próxima tela mostra, com figuras, cada toque para instalar.':'Na próxima tela, toque em <b>Instalar</b>. Quando o celular pedir confirmação, toque em <b>Instalar</b> de novo.';
+$('go').textContent=ios?'Ver o passo a passo':'Continuar no Chrome';
+$('hint').textContent=ios?'São de 3 a 5 toques, conforme o iPhone.':'A instalação só começa após a confirmação.';
 $('done').textContent=ios?'Procure este ícone na Tela de Início e toque nele para abrir seu treino.':'Procure Agenda Personal na lista de apps ou na tela inicial e toque neste ícone.';
-$('question').textContent=ios?'Não encontrou a opção de adicionar?':'Não apareceu a opção Instalar?';
-$('answer').innerHTML=ios?'<p>Abra o site no Safari. No menu de compartilhamento, role até <b>Editar Ações</b> e procure <b>Adicionar à Tela de Início</b>.</p>':'<p>No site do aluno, abra o menu <b>⋮</b> do Chrome. Toque em <b>Adicionar à tela inicial</b> e escolha <b>Instalar</b>. Se o link abriu dentro do WhatsApp, abra no Chrome primeiro.</p>';
+$('question').textContent=ios?'Abriu dentro de outro aplicativo?':'Não apareceu a opção Instalar?';
+$('answer').innerHTML=ios?'<p>A instalação é pelo Safari. A próxima tela mostra como abrir nele e tem um botão para copiar o link.</p>':'<p>No site do aluno, abra o menu <b>⋮</b> do Chrome. Toque em <b>Adicionar à tela inicial</b> e escolha <b>Instalar</b>. Se o link abriu dentro do WhatsApp, abra no Chrome primeiro.</p>';
 document.querySelector('details').open=false;
 $('fallback').hidden=true;
 }
 const ua=navigator.userAgent;
-const apple=/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
 $('iphone').onclick=()=>show(true);
 $('android').onclick=()=>show(false);
 show(apple);
+// No iPhone a pessoa lia aqui "Adicionar à Tela de Início", antes do botão verde, e salvava esta página, não o app. O salto fica no fim
+// porque o Safari para de ler o arquivo quando ele começa: do alto da página não sobraria botão para quem estiver com internet ruim.
+// Se o site não abrir em 4 s, a página aparece.
+if(apple){
+  setTimeout(()=>{document.documentElement.className=''},4000);
+  location.replace($('go').href);
+}
 $('go').onclick=function(e){
   if($('android').getAttribute('aria-pressed')!=='true'||!/Android/i.test(ua))return;
   // No Chrome, siga pelo link HTTPS para evitar reabrir o navegador.
